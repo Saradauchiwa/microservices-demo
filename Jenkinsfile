@@ -32,7 +32,9 @@ pipeline {
                       -Dsonar.sources=src \
                       -Dsonar.exclusions=**/vendor/**,**/*.pb.go,**/node_modules/** \
                       -Dsonar.java.binaries=. \
-                      -Dsonar.scm.disabled=true
+                      -Dsonar.scm.disabled=true \
+                      -Dsonar.qualitygate.wait=true \
+                      -Dsonar.qualitygate.timeout=300
                     '''
                 }
             }
