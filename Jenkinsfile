@@ -20,7 +20,23 @@ pipeline {
             }
         }
 
-        stage('2. Analyse SonarQube') {
+        // Tests unitaires Go du frontend + mesure de couverture (envoyée à SonarQube)
+        stage('2. Tests unitaires') {
+            steps {
+                sh '''
+                docker run --rm \
+                  --volumes-from jenkins \
+                  -v go-mod-cache:/go/pkg/mod \
+                  -w $WORKSPACE/src/frontend \
+                  -e GOTOOLCHAIN=local -e CGO_ENABLED=0 \
+                  golang:1.27.0-alpine \
+                  go test -v -coverprofile=coverage.out ./...
+                '''
+            }
+        }
+
+        // La quality gate bloque le pipeline si SonarQube juge la qualité insuffisante
+        stage('3. Analyse SonarQube') {
             steps {
                 withCredentials([string(credentialsId: 'sonar-token', variable: 'SONAR_TOKEN')]) {
                     sh '''
@@ -30,9 +46,12 @@ pipeline {
                       -Dsonar.host.url=$SONAR_HOST \
                       -Dsonar.login=$SONAR_TOKEN \
                       -Dsonar.sources=src \
-                      -Dsonar.exclusions=**/vendor/**,**/*.pb.go,**/node_modules/** \
+                      -Dsonar.exclusions=**/vendor/**,**/*.pb.go,**/node_modules/**,**/*_test.go \
+                      -Dsonar.tests=src \
+                      -Dsonar.test.inclusions=**/*_test.go \
                       -Dsonar.java.binaries=. \
                       -Dsonar.scm.disabled=true \
+                      -Dsonar.go.coverage.reportPaths=src/frontend/coverage.out \
                       -Dsonar.qualitygate.wait=true \
                       -Dsonar.qualitygate.timeout=300
                     '''
@@ -40,7 +59,7 @@ pipeline {
             }
         }
 
-        stage('3. Build image Docker') {
+        stage('4. Build image Docker') {
             steps {
                 dir('src/frontend') {
                     sh 'docker build -t $REGISTRY/$IMAGE_NAME:$IMAGE_TAG .'
@@ -48,7 +67,7 @@ pipeline {
             }
         }
 
-        stage('4. Scan Trivy') {
+        stage('5. Scan Trivy') {
             steps {
                 // Rapport HTML complet (HIGH + CRITICAL), consultable dans Jenkins
                 sh '''
@@ -88,13 +107,13 @@ pipeline {
             }
         }
 
-        stage('5. Push vers le registre') {
+        stage('6. Push vers le registre') {
             steps {
                 sh 'docker push $REGISTRY/$IMAGE_NAME:$IMAGE_TAG'
             }
         }
 
-        stage('6. Déploiement Helm sur k3s') {
+        stage('7. Déploiement Helm sur k3s') {
             steps {
                 withCredentials([file(credentialsId: 'kubeconfig-k3s', variable: 'KUBECONFIG')]) {
                     sh '''
