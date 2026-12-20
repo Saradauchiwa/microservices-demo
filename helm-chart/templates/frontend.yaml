@@ -70,7 +70,7 @@ spec:
                 - ALL
             privileged: false
             readOnlyRootFilesystem: true
-          image: {{ .Values.images.repository }}/{{ .Values.frontend.name }}:{{ .Values.images.tag | default .Chart.AppVersion }}
+          image: {{ .Values.frontend.image | default (printf "%s/%s:%s" .Values.images.repository .Values.frontend.name (.Values.images.tag | default .Chart.AppVersion)) }}
           ports:
           - containerPort: 8080
           readinessProbe:
@@ -156,13 +156,14 @@ metadata:
   name: {{ .Values.frontend.name }}-external
   namespace: {{ .Release.Namespace }}
 spec:
-  type: LoadBalancer
+  type: NodePort
   selector:
     app: {{ .Values.frontend.name }}
   ports:
   - name: http
     port: 80
     targetPort: 8080
+    nodePort: 30080
 {{- end }}
 {{- if .Values.networkPolicies.create }}
 ---
