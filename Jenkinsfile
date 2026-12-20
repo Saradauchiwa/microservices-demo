@@ -51,7 +51,7 @@ pipeline {
                 sh '''
                 docker run --rm \
                   -v /var/run/docker.sock:/var/run/docker.sock \
-                  -v /tmp/trivy-cache:/root/.cache/trivy \
+                  -v /var/lib/trivy-cache:/root/.cache/trivy \
                   aquasec/trivy:latest image \
                   --scanners vuln,secret \
                   --severity HIGH,CRITICAL \
@@ -66,11 +66,30 @@ pipeline {
                 sh 'docker push $REGISTRY/$IMAGE_NAME:$IMAGE_TAG'
             }
         }
+
+        stage('6. Déploiement Helm sur k3s') {
+            steps {
+                withCredentials([file(credentialsId: 'kubeconfig-k3s', variable: 'KUBECONFIG')]) {
+                    sh '''
+                    helm upgrade --install boutique ./helm-chart \
+                      --namespace boutique --create-namespace \
+                      --set frontend.image=$REGISTRY/$IMAGE_NAME:$IMAGE_TAG \
+                      --wait --timeout 10m
+                    kubectl get pods -n boutique
+                    helm history boutique -n boutique
+                    '''
+                }
+            }
+        }
     }
 
     post {
         always {
-            sh 'docker container prune -f || true'
+            sh '''
+            docker rmi $REGISTRY/$IMAGE_NAME:$IMAGE_TAG || true
+            docker container prune -f || true
+            docker image prune -f || true
+            '''
         }
         success {
             echo 'Pipeline réussi'
