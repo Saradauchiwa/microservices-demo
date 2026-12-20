@@ -118,7 +118,7 @@ pipeline {
                 withCredentials([file(credentialsId: 'kubeconfig-k3s', variable: 'KUBECONFIG')]) {
                     sh '''
                     helm upgrade --install boutique ./helm-chart \
-                      --namespace boutique --create-namespace \
+                      --namespace boutique \
                       --set frontend.image=$REGISTRY/$IMAGE_NAME:$IMAGE_TAG \
                       --wait --timeout 10m
                     kubectl get pods -n boutique
