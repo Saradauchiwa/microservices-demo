@@ -48,16 +48,41 @@ pipeline {
 
         stage('4. Scan Trivy') {
             steps {
+                // Rapport HTML complet (HIGH + CRITICAL), consultable dans Jenkins
                 sh '''
                 docker run --rm \
                   -v /var/run/docker.sock:/var/run/docker.sock \
                   -v /var/lib/trivy-cache:/root/.cache/trivy \
-                  aquasec/trivy:latest image \
+                  aquasec/trivy:latest image --quiet --skip-version-check \
                   --scanners vuln,secret \
                   --severity HIGH,CRITICAL \
-                  --exit-code 0 \
+                  --format template --template "@/contrib/html.tpl" \
+                  $REGISTRY/$IMAGE_NAME:$IMAGE_TAG > trivy-report.html
+                '''
+                // Barrière de sécurité : le pipeline s'arrête si une faille CRITICAL est trouvée
+                sh '''
+                docker run --rm \
+                  -v /var/run/docker.sock:/var/run/docker.sock \
+                  -v /var/lib/trivy-cache:/root/.cache/trivy \
+                  aquasec/trivy:latest image --skip-db-update --skip-version-check \
+                  --scanners vuln,secret \
+                  --severity CRITICAL \
+                  --exit-code 1 \
                   $REGISTRY/$IMAGE_NAME:$IMAGE_TAG
                 '''
+            }
+            post {
+                always {
+                    archiveArtifacts artifacts: 'trivy-report.html', allowEmptyArchive: true
+                    publishHTML(target: [
+                        reportName: 'Rapport Trivy',
+                        reportDir: '.',
+                        reportFiles: 'trivy-report.html',
+                        keepAll: true,
+                        alwaysLinkToLastBuild: true,
+                        allowMissing: true
+                    ])
+                }
             }
         }
 
