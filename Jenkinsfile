@@ -128,6 +128,27 @@ pipeline {
             }
         }
     }
+        stage("8. Tests d'intégration") {
+            steps {
+                sh '''
+                URL=http://192.168.100.40:30080
+                echo "Test 1 : la page d'accueil répond et affiche le catalogue"
+                curl -sf --retry 5 --retry-delay 5 -o accueil.html $URL/
+                grep -q "Sunglasses" accueil.html
+
+                echo "Test 2 : la page d'un produit s'affiche (service catalogue + devises)"
+                curl -sf $URL/product/OLJCESPC7Z | grep -q "Sunglasses"
+
+                echo "Test 3 : ajout d'un produit au panier (service panier + Redis)"
+                curl -sf -c cookies.txt -b cookies.txt -o /dev/null $URL/
+                curl -sf -c cookies.txt -b cookies.txt -o /dev/null \\
+                  -X POST -d "product_id=OLJCESPC7Z&quantity=1" $URL/cart
+                curl -sf -b cookies.txt $URL/cart | grep -q "Sunglasses"
+
+                echo "Tests d'intégration réussis"
+                '''
+            }
+        }
 
     post {
         always {
