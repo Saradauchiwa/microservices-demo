@@ -127,7 +127,9 @@ pipeline {
                 }
             }
         }
-    }
+
+        // Tests d'intégration : on vérifie que les microservices déployés fonctionnent ENSEMBLE
+        // (frontend -> catalogue, devises, panier). Un test qui échoue rend le build rouge.
         stage("8. Tests d'intégration") {
             steps {
                 sh '''
@@ -141,7 +143,7 @@ pipeline {
 
                 echo "Test 3 : ajout d'un produit au panier (service panier + Redis)"
                 curl -sf -c cookies.txt -b cookies.txt -o /dev/null $URL/
-                curl -sf -c cookies.txt -b cookies.txt -o /dev/null \\
+                curl -sf -c cookies.txt -b cookies.txt -o /dev/null \
                   -X POST -d "product_id=OLJCESPC7Z&quantity=1" $URL/cart
                 curl -sf -b cookies.txt $URL/cart | grep -q "Sunglasses"
 
@@ -149,6 +151,7 @@ pipeline {
                 '''
             }
         }
+    }
 
     post {
         always {
